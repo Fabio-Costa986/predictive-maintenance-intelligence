@@ -1,22 +1,20 @@
-"""FastAPI application entry point."""
+"""Composition root: assembles adapters and infrastructure into the application."""
 
 from fastapi import FastAPI
 
-from predictive_maintenance.core.config import get_settings
-
-settings = get_settings()
-
-app = FastAPI(
-    title=settings.app_title,
-    description=settings.app_description,
-    version=settings.app_version,
-)
+from predictive_maintenance.adapters.api.routes import health
+from predictive_maintenance.infrastructure.config import get_settings
 
 
-@app.get("/health", tags=["Health"])
-def health_check() -> dict[str, str]:
-    return {
-        "status": "healthy",
-        "application": settings.app_name,
-        "version": settings.app_version,
-    }
+def create_app() -> FastAPI:
+    settings = get_settings()
+    application = FastAPI(
+        title=settings.app_title,
+        description=settings.app_description,
+        version=settings.app_version,
+    )
+    application.include_router(health.router)
+    return application
+
+
+app = create_app()

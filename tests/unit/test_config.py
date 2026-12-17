@@ -1,6 +1,6 @@
 import pytest
 
-from predictive_maintenance.core.config import Settings, get_settings
+from predictive_maintenance.infrastructure.config import Settings, get_settings
 
 
 def test_settings_defaults() -> None:

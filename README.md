@@ -41,21 +41,24 @@ uv run bandit -r src
 uv run pip-audit --skip-editable
 ```
 
-## Estrutura
+## Arquitetura
+
+Monólito modular com Arquitetura Hexagonal (Ports and Adapters). As dependências
+apontam para dentro: `adapters`/`infrastructure` → `application` → `domain`.
+Um teste de arquitetura impede que o domínio dependa de frameworks.
 
 ```
 src/predictive_maintenance/   código da aplicação
-  api/routes/                 rotas HTTP
-  core/                       configuração e infraestrutura comum
-  data/                       ingestão, validação e transformação
-  features/                   engenharia de features
-  models/                     treino, avaliação e inferência
-  services/                   regras de negócio
+  adapters/api/routes/        entrada HTTP (FastAPI)
+  infrastructure/             configuração e implementações técnicas
+  main.py                     composition root
 tests/                        testes organizados por tipo
-  unit/ integration/ api/ data_quality/ model/ performance/ security/ e2e/
-docs/                         documentação arquitetural
+  unit/ api/ architecture/ integration/ data_quality/ model/ performance/ security/ e2e/
+docs/                         arquitetura e ADRs
 artifacts/                    artefatos locais (não versionados)
 .github/workflows/            pipelines de CI e segurança
 ```
 
-Veja [docs/architecture.md](docs/architecture.md) para a arquitetura lógica.
+As camadas `domain/`, `application/` e `ml/` são criadas junto com seus primeiros
+componentes. Veja [docs/architecture.md](docs/architecture.md) e as decisões em
+[docs/adr](docs/adr/README.md).
