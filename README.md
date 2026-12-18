@@ -121,6 +121,26 @@ docker compose down                   # mantém os dados (use -v para apagá-los
 O liveness não consulta o banco: uma queda do PostgreSQL deixa a API "não pronta",
 mas não faz o container ser reiniciado.
 
+## API
+
+Documentação interativa em `/docs` (OpenAPI em `/openapi.json`).
+
+| Método | Rota | Descrição | Erros |
+|---|---|---|---|
+| `POST` | `/api/v1/equipment` | Cadastra equipamento (status inicial `active`); retorna `201` + `Location` | `409` tag já existe · `422` dados inválidos |
+| `GET` | `/api/v1/equipment?status=` | Lista ordenada por tag, com filtro opcional de status | `422` status inválido |
+| `GET` | `/api/v1/equipment/{id}` | Consulta um equipamento | `404` |
+| `PATCH` | `/api/v1/equipment/{id}` | Altera nome, criticidade, localização ou data de instalação (`null` limpa os opcionais) | `404` · `422` |
+| `PUT` | `/api/v1/equipment/{id}/status` | Muda o status (`active`, `under_maintenance`, `inactive`, `decommissioned`) | `404` · `409` transição inválida |
+
+Não há `DELETE`: um equipamento é desativado (`decommissioned`), o que é definitivo
+e o torna somente leitura, preservando o histórico (RN-010).
+
+```bash
+curl -X POST localhost:8000/api/v1/equipment -H 'Content-Type: application/json' \
+  -d '{"tag": "MTR-001", "name": "Main conveyor motor", "equipment_type": "motor"}'
+```
+
 ## Banco de dados e migrações
 
 O schema é versionado com **Alembic**. As migrações ficam em
@@ -160,7 +180,8 @@ Um teste de arquitetura impede que o domínio dependa de frameworks.
 ```
 src/predictive_maintenance/   código da aplicação
   domain/equipment/           entidade Equipment, regras e port de repositório
-  adapters/api/routes/        entrada HTTP (FastAPI)
+  application/                casos de uso e port de Unit of Work (transações)
+  adapters/api/               rotas, schemas e tradução de erros HTTP (FastAPI)
   infrastructure/
     config.py                 configuração (PMI_*)
     database/                 engine, modelos ORM, migrações Alembic
@@ -173,6 +194,5 @@ artifacts/                    artefatos locais (não versionados)
 .github/workflows/            pipelines de CI e segurança
 ```
 
-As camadas `application/` e `ml/` serão criadas junto com seus primeiros
-componentes. Veja [docs/architecture.md](docs/architecture.md) e as decisões em
+A camada `ml/` será criada junto com seus primeiros componentes. Veja [docs/architecture.md](docs/architecture.md) e as decisões em
 [docs/adr](docs/adr/README.md).
