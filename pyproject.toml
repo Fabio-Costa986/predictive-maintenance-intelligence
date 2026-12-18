@@ -8,9 +8,11 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.168.1",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -33,9 +35,12 @@ markers = [
 [tool.coverage.run]
 source = ["predictive_maintenance"]
 branch = true
+# Executed by Alembic, verified by tests/integration/test_migrations.py.
+omit = ["*/infrastructure/database/migrations/*"]
 
 [tool.coverage.report]
 show_missing = true
+exclude_also = ['if __name__ == "__main__":']
 fail_under = 85
 
 [tool.ruff]

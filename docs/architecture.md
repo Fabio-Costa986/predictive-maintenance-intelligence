@@ -35,6 +35,20 @@ definidas no domínio. `main.py` é o *composition root* que conecta tudo.
 A regra é verificada a cada execução de testes em
 [tests/architecture/test_layer_dependencies.py](../tests/architecture/test_layer_dependencies.py).
 
+## Persistência
+
+- **Entidades de domínio ≠ modelos ORM.** `Equipment` é um `dataclass` puro;
+  `EquipmentModel` é o mapeamento SQLAlchemy. O repositório converte entre os dois,
+  então o domínio não conhece o banco.
+- **Port no domínio, implementação na infraestrutura.** `EquipmentRepository` é um
+  `Protocol` em `domain/equipment/repository.py`; `SqlAlchemyEquipmentRepository`
+  o implementa.
+- **Quem chama controla a transação.** O repositório faz `flush`, nunca `commit`.
+  Uma violação de unicidade usa savepoint e não invalida a transação do chamador.
+- **Integridade também no banco.** Enums são gravados como `VARCHAR` com `CHECK`;
+  tag tem `UNIQUE`; nomes de constraints seguem uma convenção fixa (`uq_`, `ck_`,
+  `ix_`, `pk_`) para que as migrações sejam previsíveis.
+
 ## Módulos de negócio
 
 | Módulo | Responsabilidade |
@@ -108,6 +122,8 @@ Dockerfile · compose.yaml
 | Adapters | `adapters/api/routes/health.py`: `/health` (liveness) e `/health/ready` (readiness) |
 | Infrastructure | `infrastructure/config.py`: configuração via `pydantic-settings` (`PMI_*`); `infrastructure/database/health.py`: verificação de conexão com PostgreSQL (psycopg 3) |
 | Banco | PostgreSQL 17 no Compose, volume persistente, health check `pg_isready` |
-| Application / Domain / ML | ainda não iniciados |
+| Domain | `domain/equipment/`: entidade `Equipment` (tag, tipo, criticidade, ciclo de vida de status), erros de domínio e port `EquipmentRepository` |
+| Persistência | SQLAlchemy 2.1 (`infrastructure/database/models`), `SqlAlchemyEquipmentRepository` (`infrastructure/repositories`), migrações Alembic aplicadas pelo serviço `migrate` |
+| Application / ML | ainda não iniciados |
 | Qualidade | Ruff, MyPy strict, Pytest (cobertura ≥ 85%), teste de arquitetura, Bandit, pip-audit |
 | Containers | `Dockerfile` multi-stage (uv, usuário não-root), `compose.yaml` com health check, smoke tests `-m container` e integração `-m integration` no CI, teste de persistência do volume |
