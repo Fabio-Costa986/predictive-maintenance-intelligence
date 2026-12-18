@@ -1,11 +1,64 @@
 # Predictive Maintenance Intelligence
 
-Plataforma industrial de manutenção preditiva: ingestão de dados de sensores,
-modelos de Machine Learning para predição de falhas e estimativa de vida útil,
-exposta via API e operada com práticas de MLOps.
+Plataforma de manutenção preditiva que integra telemetria industrial via MQTT,
+engenharia de dados e Machine Learning para estimar risco de falha e vida útil
+restante de equipamentos eletromecânicos.
 
 > Princípio de desenvolvimento: nenhum componente entra no projeto sem uma
 > estratégia de testes correspondente.
+
+## Problem Statement
+
+Indústrias que dependem de equipamentos eletromecânicos enfrentam desafios
+relacionados à disponibilidade operacional, custos de manutenção e ocorrência de
+falhas inesperadas.
+
+Estratégias tradicionais de manutenção corretiva e preventiva nem sempre permitem
+identificar antecipadamente condições de degradação dos equipamentos. Além disso,
+embora sensores industriais produzam grandes volumes de dados operacionais, essas
+informações frequentemente não são exploradas de maneira integrada para apoiar
+decisões preditivas.
+
+O **Predictive Maintenance Intelligence** propõe uma plataforma inteligente de
+manutenção preditiva capaz de integrar aquisição de telemetria industrial via
+MQTT, engenharia e processamento de dados, análise histórica e modelos de Machine
+Learning.
+
+A plataforma deverá monitorar variáveis operacionais, identificar comportamentos
+anormais, estimar a vida útil restante (RUL) dos equipamentos e produzir
+indicadores de risco que auxiliem as equipes de manutenção na priorização de
+inspeções e intervenções.
+
+O objetivo é demonstrar como a integração entre Internet das Coisas (IoT),
+Engenharia de Dados, Machine Learning e Engenharia de Software pode transformar
+dados industriais em informações acionáveis, contribuindo para a redução de
+paradas não planejadas, o aumento da disponibilidade operacional e a melhoria da
+eficiência dos processos de manutenção.
+
+### Objetivo geral
+
+Projetar, desenvolver e validar uma plataforma de manutenção preditiva baseada em
+dados de sensores industriais e técnicas de Machine Learning, cobrindo todo o
+ciclo de vida da solução, desde a aquisição dos dados até a disponibilização e o
+monitoramento dos modelos em produção.
+
+### Objetivos específicos
+
+- Implementar aquisição de telemetria industrial por MQTT.
+- Desenvolver uma arquitetura de ingestão e processamento de dados.
+- Construir uma base histórica de dados operacionais e eventos de manutenção.
+- Desenvolver modelos de classificação, regressão, séries temporais e detecção de anomalias.
+- Implementar rastreamento, versionamento e avaliação de experimentos.
+- Disponibilizar previsões por meio de APIs.
+- Implementar testes automatizados e pipelines de CI/CD.
+- Monitorar infraestrutura, qualidade dos dados e desempenho dos modelos.
+- Avaliar a eficácia da solução por meio de experimentos reproduzíveis.
+
+### Resultado esperado
+
+Uma plataforma funcional, testável, observável e evolutiva, capaz de demonstrar
+práticas profissionais de IoT Engineering, Data Engineering, Machine Learning
+Engineering, MLOps e Software Engineering.
 
 ## Stack
 
