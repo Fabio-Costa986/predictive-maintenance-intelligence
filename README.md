@@ -115,16 +115,35 @@ docker compose down                   # mantém os dados (use -v para apagá-los
 O liveness não consulta o banco: uma queda do PostgreSQL deixa a API "não pronta",
 mas não faz o container ser reiniciado.
 
+## Banco de dados e migrações
+
+O schema é versionado com **Alembic**. As migrações ficam em
+`src/predictive_maintenance/infrastructure/database/migrations/` e são aplicadas
+automaticamente pelo serviço `migrate` do Compose antes de a API iniciar.
+
+```bash
+uv run alembic upgrade head                                   # aplica no banco do .env
+uv run alembic revision --autogenerate -m "add sensor table"  # nova migração a partir dos modelos
+uv run alembic downgrade -1                                   # desfaz a última
+```
+
+Toda migração gerada deve ser revisada antes do commit. O teste
+`test_orm_models_match_migrations` falha se um modelo ORM mudar sem migração.
+
 ## Verificações de qualidade
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src/
-uv run pytest --cov --cov-report=term-missing
+uv run pytest                                   # rápido: unit, API, arquitetura (sem banco)
+uv run pytest -m "not container" --cov          # completo com PostgreSQL (como no CI)
 uv run bandit -r src
 uv run pip-audit --skip-editable
 ```
+
+Os testes de integração usam um banco separado (`predictive_maintenance_test`),
+criado automaticamente, e desfazem cada teste com rollback.
 
 ## Arquitetura
 
@@ -134,8 +153,12 @@ Um teste de arquitetura impede que o domínio dependa de frameworks.
 
 ```
 src/predictive_maintenance/   código da aplicação
+  domain/equipment/           entidade Equipment, regras e port de repositório
   adapters/api/routes/        entrada HTTP (FastAPI)
-  infrastructure/             configuração e implementações técnicas
+  infrastructure/
+    config.py                 configuração (PMI_*)
+    database/                 engine, modelos ORM, migrações Alembic
+    repositories/             implementações SQLAlchemy dos ports
   main.py                     composition root
 tests/                        testes organizados por tipo
   unit/ api/ architecture/ integration/ data_quality/ model/ performance/ security/ e2e/
@@ -144,6 +167,6 @@ artifacts/                    artefatos locais (não versionados)
 .github/workflows/            pipelines de CI e segurança
 ```
 
-As camadas `domain/`, `application/` e `ml/` são criadas junto com seus primeiros
+As camadas `application/` e `ml/` serão criadas junto com seus primeiros
 componentes. Veja [docs/architecture.md](docs/architecture.md) e as decisões em
 [docs/adr](docs/adr/README.md).

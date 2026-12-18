@@ -11,8 +11,31 @@ permissions:
 
 jobs:
   quality:
-    name: Code Quality
+    name: Code Quality & Tests
     runs-on: ubuntu-latest
+
+    # PostgreSQL for the integration tests, which count towards coverage.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: predictive_maintenance
+          POSTGRES_USER: pmi
+          POSTGRES_PASSWORD: pmi_ci_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U pmi -d predictive_maintenance"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      PMI_DATABASE_HOST: localhost
+      PMI_DATABASE_PORT: "5433"
+      PMI_DATABASE_NAME: predictive_maintenance
+      PMI_DATABASE_USER: pmi
+      PMI_DATABASE_PASSWORD: pmi_ci_password
 
     steps:
       - name: Checkout
@@ -36,9 +59,9 @@ jobs:
       - name: MyPy
         run: uv run mypy src/
 
-      - name: Pytest and Coverage
+      - name: Pytest (unit, API, architecture, integration) and Coverage
         run: |
-          uv run pytest \
+          uv run pytest -m "not container" \
             --cov \
             --cov-report=xml \
             --cov-report=term-missing
@@ -85,8 +108,15 @@ jobs:
       - name: Container smoke tests
         run: uv run pytest -m container -v
 
-      - name: PostgreSQL integration tests
-        run: uv run pytest -m integration -v
+      - name: Migrations applied by the migrate service
+        run: |
+          test "$(docker compose ps -a migrate --format '{{.ExitCode}}')" = "0"
+          head="$(uv run alembic heads | cut -d' ' -f1)"
+          current="$(docker compose exec -T postgres \
+            psql -U "$PMI_DATABASE_USER" -d "$PMI_DATABASE_NAME" -tAc \
+            "SELECT version_num FROM alembic_version")"
+          echo "head=$head current=$current"
+          test -n "$head" && test "$current" = "$head"
 
       - name: PostgreSQL data survives a stack restart
         run: |
