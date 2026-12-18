@@ -23,7 +23,10 @@ module-name = "predictive_maintenance"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra"
+addopts = "-ra -m 'not container'"
+markers = [
+    "container: smoke tests against the running Docker stack (run with -m container)",
+]
 
 [tool.coverage.run]
 source = ["predictive_maintenance"]

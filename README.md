@@ -83,6 +83,18 @@ uv run uvicorn predictive_maintenance.main:app --reload
 
 Acesse `http://127.0.0.1:8000/health` e a documentação em `http://127.0.0.1:8000/docs`.
 
+## Docker
+
+```bash
+docker compose up -d --build --wait   # constrói a imagem e espera o health check
+uv run pytest -m container            # smoke tests contra o container
+docker compose down
+```
+
+A imagem é multi-stage (dependências instaladas com `uv` no estágio de build),
+roda como usuário sem privilégios, com sistema de arquivos somente leitura e
+health check em `/health`. A porta pode ser alterada com `PMI_API_PORT`.
+
 ## Verificações de qualidade
 
 ```bash
