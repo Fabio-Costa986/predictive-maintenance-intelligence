@@ -1,6 +1,27 @@
 name: predictive-maintenance
 
+# Variables come from the shell or from .env (see .env.example).
+# The password default is for local development only.
+
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${PMI_DATABASE_NAME:-predictive_maintenance}
+      POSTGRES_USER: ${PMI_DATABASE_USER:-pmi}
+      POSTGRES_PASSWORD: ${PMI_DATABASE_PASSWORD:-pmi_dev_password}
+    ports:
+      - "${PMI_DATABASE_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
   api:
     build:
       context: .
@@ -10,9 +31,20 @@ services:
       - "${PMI_API_PORT:-8000}:8000"
     environment:
       PMI_ENVIRONMENT: ${PMI_ENVIRONMENT:-development}
+      PMI_DATABASE_HOST: postgres
+      PMI_DATABASE_PORT: 5432
+      PMI_DATABASE_NAME: ${PMI_DATABASE_NAME:-predictive_maintenance}
+      PMI_DATABASE_USER: ${PMI_DATABASE_USER:-pmi}
+      PMI_DATABASE_PASSWORD: ${PMI_DATABASE_PASSWORD:-pmi_dev_password}
+    depends_on:
+      postgres:
+        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  postgres-data:

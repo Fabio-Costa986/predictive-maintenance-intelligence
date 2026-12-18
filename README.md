@@ -76,8 +76,9 @@ Engineering, MLOps e Software Engineering.
 ## Começando
 
 ```bash
-uv sync                      # cria .venv e instala dependências
-cp .env.example .env         # opcional
+uv sync                          # cria .venv e instala dependências
+cp .env.example .env             # configuração local (API e banco)
+docker compose up -d postgres --wait
 uv run uvicorn predictive_maintenance.main:app --reload
 ```
 
@@ -86,14 +87,33 @@ Acesse `http://127.0.0.1:8000/health` e a documentação em `http://127.0.0.1:80
 ## Docker
 
 ```bash
-docker compose up -d --build --wait   # constrói a imagem e espera o health check
-uv run pytest -m container            # smoke tests contra o container
-docker compose down
+docker compose up -d --build --wait   # PostgreSQL + API, esperando os health checks
+uv run pytest -m container            # smoke tests contra a API em container
+uv run pytest -m integration          # testes de integração contra o PostgreSQL
+docker compose down                   # mantém os dados (use -v para apagá-los)
 ```
 
-A imagem é multi-stage (dependências instaladas com `uv` no estágio de build),
-roda como usuário sem privilégios, com sistema de arquivos somente leitura e
-health check em `/health`. A porta pode ser alterada com `PMI_API_PORT`.
+| Serviço | Imagem | Porta no host | Health check |
+|---|---|---|---|
+| `postgres` | `postgres:17-alpine` | `5433` (`PMI_DATABASE_PORT`) | `pg_isready` |
+| `api` | build local | `8000` (`PMI_API_PORT`) | `GET /health` |
+
+- Os dados do PostgreSQL ficam no volume `postgres-data` e sobrevivem a
+  `docker compose down`.
+- A API só inicia depois que o PostgreSQL está saudável.
+- A porta 5433 evita conflito com um PostgreSQL instalado localmente na 5432.
+- A imagem da API é multi-stage (dependências instaladas com `uv`), roda como
+  usuário sem privilégios e com sistema de arquivos somente leitura.
+
+### Health checks da API
+
+| Endpoint | Tipo | Verifica | Falha |
+|---|---|---|---|
+| `GET /health` | liveness | o processo está no ar | — |
+| `GET /health/ready` | readiness | o PostgreSQL aceita conexões | `503` |
+
+O liveness não consulta o banco: uma queda do PostgreSQL deixa a API "não pronta",
+mas não faz o container ser reiniciado.
 
 ## Verificações de qualidade
 
