@@ -51,9 +51,17 @@ jobs:
           path: coverage.xml
 
   container:
-    name: Container Build & Smoke Test
+    name: Container, Database & Smoke Tests
     runs-on: ubuntu-latest
     needs: quality
+
+    # Shared by docker compose and by the tests running on the runner.
+    env:
+      PMI_DATABASE_HOST: localhost
+      PMI_DATABASE_PORT: "5433"
+      PMI_DATABASE_NAME: predictive_maintenance
+      PMI_DATABASE_USER: pmi
+      PMI_DATABASE_PASSWORD: pmi_ci_password
 
     steps:
       - name: Checkout
@@ -76,6 +84,21 @@ jobs:
 
       - name: Container smoke tests
         run: uv run pytest -m container -v
+
+      - name: PostgreSQL integration tests
+        run: uv run pytest -m integration -v
+
+      - name: PostgreSQL data survives a stack restart
+        run: |
+          psql_exec() {
+            docker compose exec -T postgres \
+              psql -U "$PMI_DATABASE_USER" -d "$PMI_DATABASE_NAME" -tAc "$1"
+          }
+          psql_exec "CREATE TABLE persistence_probe (id int PRIMARY KEY)"
+          psql_exec "INSERT INTO persistence_probe VALUES (42)"
+          docker compose down
+          docker compose up -d --wait --wait-timeout 90
+          test "$(psql_exec 'SELECT id FROM persistence_probe')" = "42"
 
       - name: Container logs
         if: failure()

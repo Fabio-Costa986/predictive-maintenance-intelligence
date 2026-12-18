@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.1",
+    "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -23,9 +24,10 @@ module-name = "predictive_maintenance"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra -m 'not container'"
+addopts = "-ra -m 'not container and not integration'"
 markers = [
     "container: smoke tests against the running Docker stack (run with -m container)",
+    "integration: tests against real services such as PostgreSQL (run with -m integration)",
 ]
 
 [tool.coverage.run]

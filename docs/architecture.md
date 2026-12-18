@@ -105,8 +105,9 @@ Dockerfile · compose.yaml
 
 | Camada | Implementado |
 |---|---|
-| Adapters | `adapters/api/routes/health.py`: endpoint `/health` |
-| Infrastructure | `infrastructure/config.py`: configuração via `pydantic-settings` (`PMI_*`) |
+| Adapters | `adapters/api/routes/health.py`: `/health` (liveness) e `/health/ready` (readiness) |
+| Infrastructure | `infrastructure/config.py`: configuração via `pydantic-settings` (`PMI_*`); `infrastructure/database/health.py`: verificação de conexão com PostgreSQL (psycopg 3) |
+| Banco | PostgreSQL 17 no Compose, volume persistente, health check `pg_isready` |
 | Application / Domain / ML | ainda não iniciados |
 | Qualidade | Ruff, MyPy strict, Pytest (cobertura ≥ 85%), teste de arquitetura, Bandit, pip-audit |
-| Containers | `Dockerfile` multi-stage (uv, usuário não-root), `compose.yaml` com health check, smoke tests `-m container` no CI |
+| Containers | `Dockerfile` multi-stage (uv, usuário não-root), `compose.yaml` com health check, smoke tests `-m container` e integração `-m integration` no CI, teste de persistência do volume |

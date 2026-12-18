@@ -34,6 +34,12 @@ def test_container_health_payload(client: httpx.Client) -> None:
     }
 
 
+def test_container_is_ready_with_database(client: httpx.Client) -> None:
+    response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "checks": {"database": "up"}}
+
+
 def test_container_serves_openapi_schema(client: httpx.Client) -> None:
     response = client.get("/openapi.json")
     assert response.status_code == 200
