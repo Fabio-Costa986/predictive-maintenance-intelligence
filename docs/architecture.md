@@ -109,3 +109,4 @@ Dockerfile · compose.yaml
 | Infrastructure | `infrastructure/config.py`: configuração via `pydantic-settings` (`PMI_*`) |
 | Application / Domain / ML | ainda não iniciados |
 | Qualidade | Ruff, MyPy strict, Pytest (cobertura ≥ 85%), teste de arquitetura, Bandit, pip-audit |
+| Containers | `Dockerfile` multi-stage (uv, usuário não-root), `compose.yaml` com health check, smoke tests `-m container` no CI |
