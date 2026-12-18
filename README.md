@@ -60,6 +60,12 @@ Uma plataforma funcional, testável, observável e evolutiva, capaz de demonstra
 práticas profissionais de IoT Engineering, Data Engineering, Machine Learning
 Engineering, MLOps e Software Engineering.
 
+### Requisitos
+
+Atores, requisitos funcionais e não funcionais, casos de uso, regras de negócio,
+critérios de aceitação do MVP e rastreabilidade:
+[SRS-001](docs/requirements/SRS-001.md).
+
 ## Stack
 
 | Camada | Tecnologia |
