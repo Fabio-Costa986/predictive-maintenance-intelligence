@@ -151,3 +151,17 @@ def test_database_rejects_values_outside_the_enum(
                 text("UPDATE equipment SET status = 'exploded' WHERE id = :id"),
                 {"id": equipment.id},
             )
+
+
+def test_list_all_filters_by_status_in_the_database(
+    repository: EquipmentRepository,
+) -> None:
+    active = make_equipment("MTR-001")
+    stopped = make_equipment("MTR-002")
+    stopped.change_status(EquipmentStatus.INACTIVE, now=NOW)
+    repository.add(active)
+    repository.add(stopped)
+
+    assert repository.list_all(EquipmentStatus.INACTIVE) == [stopped]
+    assert repository.list_all(EquipmentStatus.ACTIVE) == [active]
+    assert repository.list_all(EquipmentStatus.DECOMMISSIONED) == []

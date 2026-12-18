@@ -108,6 +108,19 @@ jobs:
       - name: Container smoke tests
         run: uv run pytest -m container -v
 
+      - name: Equipment created over HTTP survives an API restart
+        run: |
+          location=$(curl -fsS -D - -o /dev/null \
+            -H 'Content-Type: application/json' \
+            -d '{"tag": "CI-RESTART-01", "name": "CI motor", "equipment_type": "motor"}' \
+            http://localhost:8000/api/v1/equipment \
+            | awk 'tolower($1) == "location:" { print $2 }' | tr -d '\r')
+          echo "created $location"
+          test -n "$location"
+          docker compose restart api
+          docker compose up -d --wait --wait-timeout 90
+          curl -fsS "http://localhost:8000$location" | grep -q '"tag":"CI-RESTART-01"'
+
       - name: Migrations applied by the migrate service
         run: |
           test "$(docker compose ps -a migrate --format '{{.ExitCode}}')" = "0"

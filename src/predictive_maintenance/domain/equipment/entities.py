@@ -1,9 +1,10 @@
 """Equipment entity and its value types."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from enum import StrEnum
+from typing import TypedDict
 from uuid import UUID, uuid4
 
 from predictive_maintenance.domain.equipment.errors import (
@@ -68,9 +69,27 @@ _ALLOWED_TRANSITIONS: dict[EquipmentStatus, frozenset[EquipmentStatus]] = {
 }
 
 
+class EquipmentDetails(TypedDict, total=False):
+    """Editable attributes. Absent keys are left unchanged; ``None`` clears."""
+
+    name: str
+    criticality: Criticality
+    location: str | None
+    installed_on: date | None
+
+
 def normalize_tag(tag: str) -> str:
     """Asset tags are case-insensitive: ``" mtr-001 "`` becomes ``"MTR-001"``."""
     return tag.strip().upper()
+
+
+def _clean_location(location: str | None) -> str | None:
+    return (location.strip() or None) if location else None
+
+
+def _check_installation_date(installed_on: date | None, moment: datetime) -> None:
+    if installed_on is not None and installed_on > moment.date():
+        raise InvalidEquipmentError("installed_on cannot be in the future")
 
 
 def _utcnow() -> datetime:
@@ -128,9 +147,7 @@ class Equipment:
     ) -> "Equipment":
         """Register a new equipment in service."""
         moment = now or _utcnow()
-        if installed_on is not None and installed_on > moment.date():
-            raise InvalidEquipmentError("installed_on cannot be in the future")
-        cleaned_location = location.strip() if location else None
+        _check_installation_date(installed_on, moment)
         return cls(
             id=uuid4(),
             tag=normalize_tag(tag),
@@ -138,7 +155,7 @@ class Equipment:
             equipment_type=equipment_type,
             criticality=criticality,
             status=EquipmentStatus.ACTIVE,
-            location=cleaned_location or None,
+            location=_clean_location(location),
             installed_on=installed_on,
             created_at=moment,
             updated_at=moment,
@@ -158,6 +175,41 @@ class Equipment:
             raise InvalidStatusTransitionError(self.status, new_status)
         self.status = new_status
         self.updated_at = now or _utcnow()
+
+    def update_details(
+        self, changes: EquipmentDetails, *, now: datetime | None = None
+    ) -> None:
+        """Apply ``changes`` atomically: either all are valid and applied, or none.
+
+        The tag and type identify the asset and cannot change. Decommissioned
+        equipment is read-only, preserving its history (RN-010).
+        """
+        if not changes:
+            return
+        if self.status is EquipmentStatus.DECOMMISSIONED:
+            raise InvalidEquipmentError("decommissioned equipment cannot be changed")
+        moment = now or _utcnow()
+        installed_on = changes.get("installed_on", self.installed_on)
+        _check_installation_date(installed_on, moment)
+        # replace() builds a new instance, so __post_init__ validates everything
+        # before this entity is touched.
+        candidate = replace(
+            self,
+            name=changes["name"].strip() if "name" in changes else self.name,
+            criticality=changes.get("criticality", self.criticality),
+            location=(
+                _clean_location(changes["location"])
+                if "location" in changes
+                else self.location
+            ),
+            installed_on=installed_on,
+            updated_at=max(moment, self.created_at),
+        )
+        self.name = candidate.name
+        self.criticality = candidate.criticality
+        self.location = candidate.location
+        self.installed_on = candidate.installed_on
+        self.updated_at = candidate.updated_at
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Equipment) and other.id == self.id

@@ -12,8 +12,8 @@ from collections.abc import Iterator
 import psycopg
 import pytest
 from psycopg import sql
-from sqlalchemy import Engine
-from sqlalchemy.orm import Session
+from sqlalchemy import Connection, Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from predictive_maintenance.infrastructure.config import Settings
 from predictive_maintenance.infrastructure.database import migrate
@@ -56,11 +56,27 @@ def migrated_engine(test_settings: Settings) -> Iterator[Engine]:
 
 
 @pytest.fixture
-def session(migrated_engine: Engine) -> Iterator[Session]:
+def connection(migrated_engine: Engine) -> Iterator[Connection]:
+    """A connection inside an outer transaction that is always rolled back."""
     connection = migrated_engine.connect()
     transaction = connection.begin()
-    session = Session(bind=connection, join_transaction_mode="create_savepoint")
-    yield session
-    session.close()
+    yield connection
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture
+def session_factory(connection: Connection) -> sessionmaker[Session]:
+    """Sessions whose ``commit()`` only releases a savepoint of the outer
+    transaction: code under test commits normally, yet nothing outlives the test."""
+    return sessionmaker(
+        bind=connection,
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+    )
+
+
+@pytest.fixture
+def session(session_factory: sessionmaker[Session]) -> Iterator[Session]:
+    with session_factory() as session:
+        yield session

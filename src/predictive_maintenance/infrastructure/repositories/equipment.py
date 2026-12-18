@@ -10,7 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from predictive_maintenance.domain.equipment.entities import Equipment, normalize_tag
+from predictive_maintenance.domain.equipment.entities import (
+    Equipment,
+    EquipmentStatus,
+    normalize_tag,
+)
 from predictive_maintenance.domain.equipment.errors import (
     DuplicateEquipmentTagError,
     EquipmentNotFoundError,
@@ -45,8 +49,10 @@ class SqlAlchemyEquipmentRepository:
         model = self._session.scalars(statement).one_or_none()
         return _to_entity(model) if model else None
 
-    def list_all(self) -> list[Equipment]:
+    def list_all(self, status: EquipmentStatus | None = None) -> list[Equipment]:
         statement = select(EquipmentModel).order_by(EquipmentModel.tag)
+        if status is not None:
+            statement = statement.where(EquipmentModel.status == status)
         return [_to_entity(model) for model in self._session.scalars(statement)]
 
     def update(self, equipment: Equipment) -> None:

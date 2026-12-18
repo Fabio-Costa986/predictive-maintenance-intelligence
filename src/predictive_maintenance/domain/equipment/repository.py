@@ -3,7 +3,7 @@
 from typing import Protocol
 from uuid import UUID
 
-from predictive_maintenance.domain.equipment.entities import Equipment
+from predictive_maintenance.domain.equipment.entities import Equipment, EquipmentStatus
 
 
 class EquipmentRepository(Protocol):
@@ -17,8 +17,8 @@ class EquipmentRepository(Protocol):
         """Find by tag, case-insensitively."""
         ...
 
-    def list_all(self) -> list[Equipment]:
-        """All equipment ordered by tag."""
+    def list_all(self, status: EquipmentStatus | None = None) -> list[Equipment]:
+        """All equipment ordered by tag, optionally only those in ``status``."""
         ...
 
     def update(self, equipment: Equipment) -> None:

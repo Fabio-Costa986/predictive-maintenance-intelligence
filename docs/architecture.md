@@ -45,6 +45,25 @@ A regra é verificada a cada execução de testes em
   o implementa.
 - **Quem chama controla a transação.** O repositório faz `flush`, nunca `commit`.
   Uma violação de unicidade usa savepoint e não invalida a transação do chamador.
+- **Unit of Work = fronteira da transação.** Cada caso de uso abre uma
+  `UnitOfWork` (port na camada de aplicação, implementada com uma sessão
+  SQLAlchemy) e só confirma com `commit()`. Sair do bloco sem commit, ou por
+  exceção, desfaz tudo — uma requisição rejeitada nunca deixa escrita parcial.
+
+## Estratégia de testes por camada
+
+| Camada | Suíte | Banco | Dublês |
+|---|---|---|---|
+| Domínio | `tests/unit/test_equipment_entity.py` | não | — |
+| Aplicação | `tests/unit/test_equipment_service.py` | não | `tests/support/fakes.py` (repositório e UoW em memória, com semântica de commit) |
+| Adapter HTTP | `tests/api/` | não | mesmos dublês, via `dependency_overrides` |
+| Persistência e transações | `tests/integration/test_equipment_repository.py`, `test_unit_of_work.py`, `test_migrations.py` | PostgreSQL de teste | — |
+| HTTP → banco | `tests/integration/test_equipment_api.py` | PostgreSQL de teste | só a fábrica de sessões é trocada |
+| Ponta a ponta | `tests/e2e/` (`-m container`) | stack do Compose | — |
+
+Nos testes de integração, todas as sessões ficam presas a uma transação externa
+desfeita ao fim de cada teste: o código testado faz `commit()` normalmente (que
+libera um savepoint), e nenhum dado sobrevive ao teste.
 - **Integridade também no banco.** Enums são gravados como `VARCHAR` com `CHECK`;
   tag tem `UNIQUE`; nomes de constraints seguem uma convenção fixa (`uq_`, `ck_`,
   `ix_`, `pk_`) para que as migrações sejam previsíveis.
@@ -124,6 +143,8 @@ Dockerfile · compose.yaml
 | Banco | PostgreSQL 17 no Compose, volume persistente, health check `pg_isready` |
 | Domain | `domain/equipment/`: entidade `Equipment` (tag, tipo, criticidade, ciclo de vida de status), erros de domínio e port `EquipmentRepository` |
 | Persistência | SQLAlchemy 2.1 (`infrastructure/database/models`), `SqlAlchemyEquipmentRepository` (`infrastructure/repositories`), migrações Alembic aplicadas pelo serviço `migrate` |
-| Application / ML | ainda não iniciados |
+| Application | `application/equipment/service.py`: casos de uso de Equipment Management; `application/unit_of_work.py`: port de transação |
+| API | `/api/v1/equipment` (cadastro, consulta, listagem, alteração, mudança de status); erros de domínio traduzidos em `404`/`409`/`422` |
+| ML | ainda não iniciado |
 | Qualidade | Ruff, MyPy strict, Pytest (cobertura ≥ 85%), teste de arquitetura, Bandit, pip-audit |
 | Containers | `Dockerfile` multi-stage (uv, usuário não-root), `compose.yaml` com health check, smoke tests `-m container` e integração `-m integration` no CI, teste de persistência do volume |

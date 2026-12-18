@@ -191,3 +191,73 @@ def test_equality_and_hash_are_based_on_identity() -> None:
 
 def test_installation_date_type() -> None:
     assert isinstance(register(installed_on=date(2020, 1, 1)).installed_on, date)
+
+
+# --- Updating details ---------------------------------------------------------
+
+
+def test_update_details_applies_only_given_fields() -> None:
+    equipment = register(location="Line 1", installed_on=date(2020, 1, 1))
+    later = NOW + timedelta(hours=1)
+
+    equipment.update_details(
+        {"name": "  Renamed motor ", "criticality": Criticality.HIGH}, now=later
+    )
+
+    assert equipment.name == "Renamed motor"
+    assert equipment.criticality is Criticality.HIGH
+    assert equipment.location == "Line 1"
+    assert equipment.installed_on == date(2020, 1, 1)
+    assert equipment.updated_at == later
+
+
+def test_update_details_with_none_clears_optional_fields() -> None:
+    equipment = register(location="Line 1", installed_on=date(2020, 1, 1))
+
+    equipment.update_details({"location": None, "installed_on": None}, now=NOW)
+
+    assert equipment.location is None
+    assert equipment.installed_on is None
+
+
+def test_update_details_without_changes_is_a_no_op() -> None:
+    equipment = register()
+
+    equipment.update_details({}, now=NOW + timedelta(days=1))
+
+    assert equipment.updated_at == NOW
+
+
+def test_update_details_is_atomic_when_a_value_is_invalid() -> None:
+    equipment = register()
+
+    with pytest.raises(InvalidEquipmentError, match="name"):
+        equipment.update_details(
+            {"criticality": Criticality.HIGH, "name": "   "}, now=NOW
+        )
+
+    assert equipment.criticality is Criticality.MEDIUM
+    assert equipment.name == "Main conveyor motor"
+
+
+def test_update_details_rejects_future_installation() -> None:
+    with pytest.raises(InvalidEquipmentError, match="future"):
+        register().update_details(
+            {"installed_on": NOW.date() + timedelta(days=1)}, now=NOW
+        )
+
+
+def test_decommissioned_equipment_is_read_only() -> None:
+    equipment = register()
+    equipment.change_status(EquipmentStatus.DECOMMISSIONED, now=NOW)
+
+    with pytest.raises(InvalidEquipmentError, match="decommissioned"):
+        equipment.update_details({"name": "Other"}, now=NOW)
+
+
+def test_update_details_never_moves_updated_at_before_creation() -> None:
+    equipment = register()
+
+    equipment.update_details({"name": "Other"}, now=NOW - timedelta(hours=1))
+
+    assert equipment.updated_at == NOW
